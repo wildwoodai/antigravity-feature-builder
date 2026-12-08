@@ -16,15 +16,15 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const SKILL_NAME = 'feature-builder';
 
 const EXCLUDED_NAMES = new Set([
+  '.agents',
   '.git',
+  '__pycache__',
+  'node_modules',
+  '.DS_Store',
   '.qa',
   '.adherence',
   '.optimizer',
   '.security-audit',
-  '.agents',
-  'node_modules',
-  '.DS_Store',
-  '__pycache__',
 ]);
 
 const EXCLUDED_EXTS = new Set(['.tmp', '.pyc', '.pyo']);
@@ -66,7 +66,7 @@ function parseCliArgs(argv) {
         throw new Error('Cannot combine --global and --project.');
       }
       const next = argv[++i];
-      if (!next || next.startsWith('--')) {
+      if (!next || next.startsWith('-')) {
         throw new Error('--project requires a target directory path.');
       }
       opts.mode = 'project';
@@ -92,9 +92,104 @@ function parseCliArgs(argv) {
   return opts;
 }
 
-function isInsideRoot(targetPath, rootPath) {
-  const rel = path.relative(rootPath, targetPath);
-  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel));
+const CASE_INSENSITIVE_FS = process.platform === 'darwin' || process.platform === 'win32';
+
+function realpathNative(targetPath) {
+  return typeof fs.realpathSync.native === 'function'
+    ? fs.realpathSync.native(targetPath)
+    : fs.realpathSync(targetPath);
+}
+
+function lstatOrNull(targetPath) {
+  try {
+    return fs.lstatSync(targetPath);
+  } catch {
+    return null;
+  }
+}
+
+function normalizeForCompare(targetPath) {
+  const resolved = path.resolve(targetPath);
+  return CASE_INSENSITIVE_FS ? resolved.toLowerCase() : resolved;
+}
+
+function canonicalizePath(targetPath, depth = 0) {
+  if (depth > 40) {
+    throw new Error(`Too many levels of symbolic links while resolving "${targetPath}".`);
+  }
+  const abs = path.resolve(targetPath);
+  const trailing = [];
+  let cursor = abs;
+
+  while (true) {
+    const st = lstatOrNull(cursor);
+    if (st !== null) {
+      if (st.isSymbolicLink()) {
+        try {
+          const realLink = realpathNative(cursor);
+          return trailing.length > 0 ? path.join(realLink, ...trailing) : realLink;
+        } catch {
+          // Dangling symlink: resolve link target recursively instead of walking past it.
+          const linkTarget = fs.readlinkSync(cursor);
+          const nextAbs = path.resolve(path.dirname(cursor), linkTarget);
+          const resolvedTarget = canonicalizePath(nextAbs, depth + 1);
+          return trailing.length > 0 ? path.join(resolvedTarget, ...trailing) : resolvedTarget;
+        }
+      }
+      let realBase = cursor;
+      try {
+        realBase = realpathNative(cursor);
+      } catch {
+        // Keep resolved cursor if realpath cannot be queried
+      }
+      return trailing.length > 0 ? path.join(realBase, ...trailing) : realBase;
+    }
+    const parent = path.dirname(cursor);
+    if (parent === cursor) break;
+    trailing.unshift(path.basename(cursor));
+    cursor = parent;
+  }
+
+  return trailing.length > 0 ? path.join(cursor, ...trailing) : cursor;
+}
+
+function isSubPath(parentDir, childDir) {
+  const normParent = normalizeForCompare(parentDir);
+  const normChild = normalizeForCompare(childDir);
+  const rel = path.relative(normParent, normChild);
+  return rel !== '' && rel !== '..' && !rel.startsWith(`..${path.sep}`) && !path.isAbsolute(rel);
+}
+
+function hasPathOverlap(canonA, canonB) {
+  const normA = normalizeForCompare(canonA);
+  const normB = normalizeForCompare(canonB);
+  return normA === normB || isSubPath(normA, normB) || isSubPath(normB, normA);
+}
+
+function assertSafeDestination(baseDir, relComponents, expectedLeafName) {
+  const canonBase = canonicalizePath(baseDir);
+  let cursor = canonBase;
+  for (const part of relComponents) {
+    cursor = path.join(cursor, part);
+    const st = lstatOrNull(cursor);
+    if (st && st.isSymbolicLink()) {
+      throw new Error(`Refusing to install through symbolic link: "${cursor}".`);
+    }
+  }
+  const canonDest = canonicalizePath(cursor);
+  if (!isSubPath(canonBase, canonDest)) {
+    throw new Error(
+      `Refusing to install because destination "${canonDest}" escapes target root "${canonBase}".`
+    );
+  }
+  const leaf = path.basename(canonDest);
+  const leafMatches = CASE_INSENSITIVE_FS
+    ? leaf.toLowerCase() === expectedLeafName.toLowerCase()
+    : leaf === expectedLeafName;
+  if (!leafMatches) {
+    throw new Error(`Refusing to overwrite unexpected directory: "${canonDest}".`);
+  }
+  return { canonBase, canonDest };
 }
 
 function shouldExclude(entryName) {
@@ -104,35 +199,39 @@ function shouldExclude(entryName) {
   return false;
 }
 
+function dirIdentity(dirPath) {
+  try {
+    const st = fs.statSync(dirPath);
+    if (st.dev !== undefined && st.ino !== undefined && st.ino !== 0) {
+      return `${st.dev}:${st.ino}`;
+    }
+  } catch {
+    // Fallback to canonical path
+  }
+  try {
+    return realpathNative(dirPath);
+  } catch {
+    return path.resolve(dirPath);
+  }
+}
+
 function collectSourceFiles(sourceRoot) {
   const files = [];
   const stack = [sourceRoot];
+  const visitedDirs = new Set();
 
   while (stack.length > 0) {
     const current = stack.pop();
+    const id = dirIdentity(current);
+    if (visitedDirs.has(id)) continue;
+    visitedDirs.add(id);
+
     const entries = fs.readdirSync(current, { withFileTypes: true });
     for (const entry of entries) {
+      if (entry.isSymbolicLink()) continue;
       if (shouldExclude(entry.name)) continue;
       const fullPath = path.join(current, entry.name);
-      if (entry.isSymbolicLink()) {
-        // Never copy symlinks that escape the repository root
-        let real;
-        try {
-          real = fs.realpathSync(fullPath);
-        } catch {
-          continue;
-        }
-        if (!isInsideRoot(real, sourceRoot)) continue;
-        const st = fs.statSync(real);
-        if (st.isDirectory()) {
-          stack.push(fullPath);
-        } else if (st.isFile()) {
-          files.push({
-            src: real,
-            rel: path.relative(sourceRoot, fullPath),
-          });
-        }
-      } else if (entry.isDirectory()) {
+      if (entry.isDirectory()) {
         stack.push(fullPath);
       } else if (entry.isFile()) {
         files.push({
@@ -149,41 +248,54 @@ function collectSourceFiles(sourceRoot) {
 
 export function installSkill({ mode = 'global', projectDir = null, dryRun = false } = {}) {
   const scriptDir = path.dirname(fileURLToPath(import.meta.url));
-  const sourceRoot = fs.realpathSync(path.resolve(scriptDir, '..'));
+  const canonSource = realpathNative(path.resolve(scriptDir, '..'));
 
-  if (!fs.existsSync(path.join(sourceRoot, 'SKILL.md'))) {
-    throw new Error(`SKILL.md not found in source directory: ${sourceRoot}`);
+  if (!fs.existsSync(path.join(canonSource, 'SKILL.md'))) {
+    throw new Error(`SKILL.md not found in source directory: ${canonSource}`);
   }
 
-  let destDir;
+  let baseDir;
+  let relComponents;
   if (mode === 'project') {
     if (!projectDir) throw new Error('projectDir is required for --project install.');
-    destDir = path.resolve(projectDir, '.agents', 'skills', SKILL_NAME);
+    baseDir = path.resolve(projectDir);
+    relComponents = ['.agents', 'skills', SKILL_NAME];
   } else {
-    destDir = path.join(os.homedir(), '.gemini', 'config', 'skills', SKILL_NAME);
+    baseDir = path.join(os.homedir(), '.gemini', 'config', 'skills');
+    relComponents = [SKILL_NAME];
   }
 
-  const resolvedDest = path.resolve(destDir);
-  if (resolvedDest === sourceRoot) {
-    throw new Error(`Destination matches source directory (${resolvedDest}); nothing to install.`);
+  const { canonDest } = assertSafeDestination(baseDir, relComponents, SKILL_NAME);
+  if (hasPathOverlap(canonSource, canonDest)) {
+    throw new Error(
+      `Refusing to install because destination "${canonDest}" overlaps with source repository "${canonSource}".`
+    );
   }
 
-  const files = collectSourceFiles(sourceRoot);
+  const files = collectSourceFiles(canonSource);
   if (files.length === 0) {
-    throw new Error(`No installable files found in ${sourceRoot}`);
+    throw new Error(`No installable files found in ${canonSource}`);
   }
 
   if (!dryRun) {
-    if (fs.existsSync(resolvedDest)) {
-      if (path.basename(resolvedDest) !== SKILL_NAME) {
-        throw new Error(`Refusing to overwrite unexpected directory: ${resolvedDest}`);
+    const existingDest = lstatOrNull(canonDest);
+    if (existingDest !== null) {
+      if (existingDest.isSymbolicLink()) {
+        throw new Error(`Refusing to overwrite symbolic link: ${canonDest}`);
       }
-      fs.rmSync(resolvedDest, { recursive: true, force: true });
+      const leaf = path.basename(canonDest);
+      const leafMatches = CASE_INSENSITIVE_FS
+        ? leaf.toLowerCase() === SKILL_NAME.toLowerCase()
+        : leaf === SKILL_NAME;
+      if (!leafMatches) {
+        throw new Error(`Refusing to overwrite unexpected directory: ${canonDest}`);
+      }
+      fs.rmSync(canonDest, { recursive: true, force: true });
     }
-    fs.mkdirSync(resolvedDest, { recursive: true });
+    fs.mkdirSync(canonDest, { recursive: true });
 
     for (const item of files) {
-      const targetPath = path.join(resolvedDest, item.rel);
+      const targetPath = path.join(canonDest, item.rel);
       fs.mkdirSync(path.dirname(targetPath), { recursive: true });
       fs.copyFileSync(item.src, targetPath);
       if (item.rel.startsWith(`scripts${path.sep}`) || item.rel.startsWith('scripts/')) {
@@ -200,8 +312,8 @@ export function installSkill({ mode = 'global', projectDir = null, dryRun = fals
 
   return {
     mode,
-    sourceRoot,
-    destDir: resolvedDest,
+    sourceRoot: canonSource,
+    destDir: canonDest,
     dryRun,
     installedFiles: files.map((f) => f.rel.replace(/\\/g, '/')),
   };
@@ -245,7 +357,7 @@ function main() {
 const isDirectRun = (() => {
   if (!process.argv[1]) return false;
   try {
-    return fs.realpathSync(fileURLToPath(import.meta.url)) === fs.realpathSync(process.argv[1]);
+    return normalizeForCompare(realpathNative(fileURLToPath(import.meta.url))) === normalizeForCompare(realpathNative(process.argv[1]));
   } catch {
     return import.meta.url === pathToFileURL(process.argv[1]).href;
   }

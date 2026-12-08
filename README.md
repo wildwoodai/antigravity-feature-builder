@@ -7,7 +7,7 @@
 
 > **A standalone, headless `/feature-builder` skill for Google Antigravity that turns every prompt into a scored 6-gate Project-Manager acceptance contract — with optional Phase 0 Grill Me+ design-tree refinement, mechanical anti-fake-evidence runtime gates, live PM task checklists, and a deterministic Layer 2 SAST/SCA security pre-check.**
 
-Want the interactive **Wildwood v2027.4** visual workspace with clickable refinement cards, Kanban/table task boards, live Before/After screenshot diffs, and chained Optimizer & Error Checker stages? Check out the companion GUI plugin: **[Builder Suite for Google Antigravity](https://github.com/wildwoodai/Builder-Suite-for-Google-Antigravity)**.
+Want the interactive **Wildwood v2027.4** visual workspace with clickable refinement cards, Kanban/table task boards, live Before/After screenshot diffs, and all 4 integrated stages (**1. Feature Builder**, **2. Optimizer**, **3. Error Checker**, and **4. Security Audit**)? Check out the companion GUI plugin: **[Builder Suite for Google Antigravity](https://github.com/wildwoodai/Builder-Suite-for-Google-Antigravity)**.
 
 ---
 
@@ -257,7 +257,7 @@ Feature Builder stands on the shoulders of outstanding open-source work and engi
 - **Cursor — *"Closing the Loop"*** — Artifact-backed proof-of-work and iterative runtime verification practices.
 - **SWE-bench (Jimenez et al.)** — Execution-based evaluation demonstrating why static/compile-only checks diverge from true runtime resolution.
 - **Microsoft Playwright, Argos CI & BackstopJS** — Foundational before/after visual regression testing and deterministic browser layout verification techniques.
-- **[Wildwood AI — Builder Suite for Google Antigravity](https://github.com/wildwoodai/Builder-Suite-for-Google-Antigravity)** — Parent 3-stage suite from which this standalone headless `/feature-builder` skill was extracted.
+- **[Wildwood AI — Builder Suite for Google Antigravity](https://github.com/wildwoodai/Builder-Suite-for-Google-Antigravity)** — Parent 4-tool suite (**1. Feature Builder**, **2. Optimizer**, **3. Error Checker**, and **4. Security Audit**) from which this standalone headless `/feature-builder` skill was extracted.
 
 ---
 
@@ -265,7 +265,7 @@ Feature Builder stands on the shoulders of outstanding open-source work and engi
 
 Prefer a rich visual control surface right inside Google Antigravity?
 
-**[Builder Suite for Google Antigravity](https://github.com/wildwoodai/Builder-Suite-for-Google-Antigravity)** includes the full **Wildwood v2027.4** interactive GUI experience for Feature Builder (clickable Grill Me+ cards, live Kanban/table task tracker, Before/After visual diff viewer) plus two chained downstream stages: **Optimizer** (multi-agent autonomous RL optimization) and **Error Checker** (4-pillar blind QA + formal TLA+/PBT verification).
+**[Builder Suite for Google Antigravity](https://github.com/wildwoodai/Builder-Suite-for-Google-Antigravity)** includes the full **Wildwood v2027.4** interactive GUI experience across all 4 tools: **1. Feature Builder** (clickable Grill Me+ cards, live Kanban/table task tracker, Before/After visual diff viewer), **2. Optimizer** (multi-agent autonomous RL optimization), **3. Error Checker** (4-pillar blind QA + formal TLA+/PBT verification), and **4. Security Audit** (360° OWASP 2025 / ASVS 5.0 static + passive web security auditing).
 
 ---
 
