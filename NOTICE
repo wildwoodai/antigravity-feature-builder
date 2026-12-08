@@ -1,0 +1,69 @@
+NOTICE — Attributions, Research Sources & Non-Affiliation
+===========================================================
+
+Antigravity Feature Builder (`/feature-builder`)
+Copyright (c) 2026 Wildwood AI
+Licensed under the MIT License (see LICENSE).
+
+This project is an independent, zero-dependency, standalone headless skill
+extracted from Wildwood AI's Builder Suite for Google Antigravity:
+  https://github.com/wildwoodai/Builder-Suite-for-Google-Antigravity
+
+
+Research & Engineering Influences
+---------------------------------
+
+The workflow, mechanical verification gates, and design principles in this
+repository draw upon publicly documented research, methodologies, and
+open-source developer practices from the following sources:
+
+1. Google Antigravity & `/grill-me`
+   - Skill packaging format (`SKILL.md`, `scripts/`, `references/`), slash
+     command ergonomics, and interactive `/grill-me` interview conventions.
+
+2. Matt Pocock — `grill-me` Design-Tree Interview Methodology
+   - Dependency-ordered design-tree questioning (one focused decision at a
+     time, codebase-first discovery, concrete recommendations) adapted into
+     Phase 0 ("Grill Me+") task refinement.
+
+3. Anthropic — "Building Effective Agents"
+   - Evaluator-optimizer feedback loops, clear decomposition of complex tasks,
+     and verifying agent progress against ground-truth environmental feedback
+     rather than self-reported confidence.
+
+4. SWE-bench (Carlos E. Jimenez et al.)
+   - Empirical execution-based software engineering evaluation illustrating
+     the generator-verifier gap between plausible diffs/builds and genuine
+     runtime task resolution.
+
+5. Jesse Vincent (`obra/superpowers`)
+   - Verification-before-completion and evidence-before-claims engineering
+     discipline for AI-assisted development.
+
+6. Cursor — "Closing the Loop"
+   - Artifact-backed proof-of-work and iterative runtime feedback loops where
+     agents inspect real execution outputs and screenshots before claiming
+     completion.
+
+7. Microsoft Playwright, Argos CI, and BackstopJS
+   - Foundational before/after visual snapshot comparison, viewport/layout
+     geometry assertions, and regression-first verification practices that
+     informed Gates G1, G4, and G5.
+
+
+Third-Party Dependencies
+------------------------
+
+Runtime dependencies: NONE (Node.js built-in standard library modules only).
+No third-party source code is vendored in this repository.
+
+
+Non-Affiliation Disclaimer
+--------------------------
+
+Antigravity Feature Builder is an independent open-source project by Wildwood AI.
+It is NOT affiliated with, endorsed by, sponsored by, or officially connected to
+Google LLC (Google Antigravity), Anthropic PBC, Anysphere Inc. (Cursor),
+Microsoft Corporation (Playwright), Argos CI, BackstopJS, Matt Pocock,
+Jesse Vincent, or the SWE-bench authors. All product names, trademarks, and
+registered trademarks are the property of their respective owners.
